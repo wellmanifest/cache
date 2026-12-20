@@ -16,11 +16,14 @@ This repository owns:
 
 It does not delete files, run cleanup, or grant authority. The runtime owner of
 memory/storage inspection and cleanup is `semcod/fixmem`; `wellmanifest/wellman`
-validates the declaration when the standard is required or `.cache` exists.
+validates the declaration when the standard is required or either declaration location exists.
 
 ## Contract
 
-Every project carries a root `.cache` JSON document:
+The default declaration is a regular root `.cache` JSON document. When the
+project already uses a real `.cache` directory, the alternate declaration is a
+regular root `.cache.json` file. The directory is preserved, and ambiguous or
+unsafe location combinations fail validation. Both locations use this payload:
 
 ```json
 {
@@ -48,4 +51,4 @@ python3 standard/cache_check.py --file path/to/.cache --json
 python3 tests/test_cache_check.py
 ```
 
-Status: `0.1.0`.
+Release version: see [VERSION](VERSION).
