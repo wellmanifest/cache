@@ -1,0 +1,41 @@
+{
+  "schema": "wellmanifest.cache/v1",
+  "project": "paxlet-com/artifacts",
+  "entries": [
+    {
+      "pattern": "work/mini-pc-lab-*",
+      "kind": "directory",
+      "disposition": "temporary",
+      "cleanup": "after-success",
+      "reason": "Build workspace overlays, QA disks and staging removed after a successful delivery"
+    },
+    {
+      "pattern": "work/pc-remote-access-*",
+      "kind": "directory",
+      "disposition": "temporary",
+      "cleanup": "after-success",
+      "reason": "Remote-access build workspace; qualified product is retained under inputs/sha256"
+    },
+    {
+      "pattern": "runs/mini-pc-079-*/build-store",
+      "kind": "directory",
+      "disposition": "temporary",
+      "cleanup": "manual",
+      "reason": "Nested operator artifact store created in a run directory; reports stay in runs"
+    },
+    {
+      "pattern": "runs/heyasa-merge-test-*/slm-store",
+      "kind": "directory",
+      "disposition": "temporary",
+      "cleanup": "manual",
+      "reason": "Nested operator artifact store created in a run directory; shared inputs are hard links"
+    },
+    {
+      "pattern": "runs/**/qa-flat.raw",
+      "kind": "file",
+      "disposition": "temporary",
+      "cleanup": "manual",
+      "reason": "Disposable flattened QA disk copy, not the qualified product image"
+    }
+  ]
+}

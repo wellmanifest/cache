@@ -26,5 +26,84 @@
   "stacks": [],
   "dependsOn": [],
   "conflictsWith": [],
-  "integrationTicket": null
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "44511434611114dcce650af765c507541a1a78e5",
+    "targetBranch": "main",
+    "outcome": "Publish the initial wellmanifest.cache/v1 contract and hardened deterministic checker from the operator-owned draft.",
+    "nonGoals": [
+      "No runtime cleanup operations, unrelated standard changes or publication outside independent review."
+    ],
+    "complexity": "L",
+    "estimatedMinutes": 45,
+    "budgets": {
+      "maxImplementationFiles": 15,
+      "maxAffectedComponents": 5,
+      "maxPublicInterfaceChanges": 3,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Preserve the initial cache/v1 contract and valid examples. Require canonical paths, JSON and identifiers in the deterministic checker and schema, ensure structured failures and retain project-owned .cache.",
+      "components": [
+        {
+          "name": "standard-contract",
+          "paths": [
+            "spec/**",
+            "schema/**",
+            "examples/**",
+            "docs/**"
+          ]
+        },
+        {
+          "name": "reference-validation",
+          "paths": [
+            "standard/**",
+            "tests/**"
+          ]
+        },
+        {
+          "name": "repository-cache-declaration",
+          "paths": [
+            ".cache"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "Initial wellmanifest.cache/v1 contract with deterministic validation for malformed JSON and path/project syntax."
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Review and revert the source commit while preserving the original draft archive and all project data."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -B tests/test_cache_check.py"
+        ],
+        "evidence": "Reference validator accepts valid examples and rejects malformed JSON, enums, path and identifier cases without exceptions."
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python3 -B standard/cache_check.py --root . --json"
+        ],
+        "evidence": "Project declaration passes, schema and examples checked."
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "./project/governance-check.sh"
+        ],
+        "evidence": "Native gate, independent review and exact published revision recorded."
+      }
+    ]
+  }
 }
