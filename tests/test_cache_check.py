@@ -39,6 +39,8 @@ class CacheStandardTests(unittest.TestCase):
             ("absolute", lambda d: d["entries"][0].update(pattern="/tmp/work")),
             ("parent", lambda d: d["entries"][0].update(pattern="../work")),
             ("protected", lambda d: d["entries"][0].update(pattern=".git/objects")),
+            ("alternate-declaration", lambda d: d["entries"][0].update(pattern=".cache.json")),
+            ("alternate-declaration-child", lambda d: d["entries"][0].update(pattern=".cache.json/item")),
             ("duplicate", lambda d: d["entries"].append(dict(d["entries"][0]))),
             ("policy", lambda d: d["entries"][0].update(disposition="protected", cleanup="after-success")),
             ("schema", lambda d: d.update(schema="wrong")),
@@ -62,6 +64,59 @@ class CacheStandardTests(unittest.TestCase):
                 document = json.loads(json.dumps(valid()))
                 mutate(document)
                 self.assertTrue(cache_check.validate_document(document))
+
+    def test_alternate_declaration_preserves_real_cache_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            primary = root / ".cache"
+            primary.mkdir()
+            payload = primary / "existing-data"
+            payload.write_bytes(b"preserve me")
+            conflict = cache_check.validate_project(root)
+            self.assertEqual(conflict["findings"][0]["code"], "CACHE-DIRECTORY-CONFLICT")
+            alternate = root / ".cache.json"
+            alternate.write_text(json.dumps(valid()) + "\n", encoding="utf-8")
+            result = cache_check.validate_project(root)
+            self.assertTrue(result["passed"], result)
+            self.assertEqual(result["file"], str(alternate))
+            self.assertEqual(payload.read_bytes(), b"preserve me")
+            alternate.write_bytes(b"not json")
+            self.assertFalse(cache_check.validate_project(root)["passed"])
+            self.assertEqual(payload.read_bytes(), b"preserve me")
+
+    def test_alternate_location_conflicts_fail_closed(self):
+        for primary_kind, alternate_kind in (("file", "file"), ("file", "directory"),
+                                              ("missing", "file"), ("directory", "directory")):
+            with self.subTest(primary=primary_kind, alternate=alternate_kind), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                for name, kind in ((".cache", primary_kind), (".cache.json", alternate_kind)):
+                    path = root / name
+                    if kind == "file":
+                        path.write_text(json.dumps(valid()) + "\n", encoding="utf-8")
+                    elif kind == "directory":
+                        path.mkdir()
+                result = cache_check.validate_project(root)
+                self.assertFalse(result["passed"], result)
+                self.assertEqual(result["findings"][0]["code"], "CACHE-LOCATION-002")
+
+    def test_alternate_symlink_is_never_selected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / ".cache").mkdir()
+            original = root / "original.json"
+            original.write_text(json.dumps(valid()) + "\n", encoding="utf-8")
+            try:
+                (root / ".cache.json").symlink_to(original)
+            except OSError:
+                # Platforms denying symlink creation still exercise the same rejection path.
+                from unittest.mock import patch
+                with patch.object(cache_check, "_location_kind", side_effect=["directory", "unsafe"]):
+                    result = cache_check.validate_project(root)
+            else:
+                result = cache_check.validate_project(root)
+            self.assertFalse(result["passed"], result)
+            self.assertEqual(result["findings"][0]["code"], "CACHE-LOCATION-002")
+            self.assertTrue(original.is_file())
 
     def test_cli_reports_missing_root_file(self):
         with tempfile.TemporaryDirectory() as temporary:
