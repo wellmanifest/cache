@@ -75,8 +75,8 @@ def validate_document(document: object, source: str = ".cache") -> list[dict]:
                 findings.append(finding("CACHE-PATH-003", "pattern contains a noncanonical path component", location))
             if any("**" in part and part != "**" for part in parts):
                 findings.append(finding("CACHE-PATH-006", "** must be an entire component", location))
-            if pattern == ".cache":
-                findings.append(finding("CACHE-PATH-004", "pattern cannot target .cache itself", location))
+            if pattern == ".cache" or parts[0] == ".cache.json":
+                findings.append(finding("CACHE-PATH-004", "pattern cannot target a reserved cache declaration location", location))
             if any(pattern == prefix or pattern.startswith(prefix + "/")
                    or pattern.split("/")[0] == prefix for prefix in PROTECTED_PREFIXES):
                 findings.append(finding("CACHE-PATH-005", "pattern targets protected repository state", location))
@@ -145,12 +145,47 @@ def validate_file(path: Path) -> dict:
     return {"passed": not findings, "file": str(path), "schema": SCHEMA, "findings": findings}
 
 
+def _location_kind(path: Path) -> str:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return "missing"
+    if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        return "unsafe"
+    if stat.S_ISREG(info.st_mode):
+        return "file"
+    if stat.S_ISDIR(info.st_mode):
+        return "directory"
+    return "unsafe"
+
+
+def _project_declaration(root: Path) -> tuple[Path, dict | None]:
+    primary, alternate = root / ".cache", root / ".cache.json"
+    try:
+        primary_kind, alternate_kind = _location_kind(primary), _location_kind(alternate)
+    except OSError as error:
+        return primary, finding("CACHE-LOCATION-001", str(error), str(root))
+    if primary_kind == "file" and alternate_kind == "missing":
+        return primary, None
+    if primary_kind == "directory" and alternate_kind == "file":
+        return alternate, None
+    if primary_kind == "missing" and alternate_kind == "missing":
+        return primary, finding("CACHE-001", "project root .cache declaration is missing", str(primary))
+    if primary_kind == "directory" and alternate_kind == "missing":
+        return primary, finding("CACHE-DIRECTORY-CONFLICT", "preserve .cache directory; a regular .cache.json declaration is required", str(primary))
+    return primary, finding("CACHE-LOCATION-002", "ambiguous or unsafe cache declaration locations", str(root))
+
+
 def validate_project(root: Path) -> dict:
-    path = root / ".cache"
-    if not path.is_file() or path.is_symlink():
-        return {"passed": False, "file": str(path),
-                "findings": [finding("CACHE-001", "project root .cache file is missing or not regular", str(path))]}
-    return validate_file(path)
+    path, issue = _project_declaration(root)
+    if issue is not None:
+        return {"passed": False, "file": str(path), "findings": [issue]}
+    result = validate_file(path)
+    current, issue = _project_declaration(root)
+    if issue is not None or current != path:
+        return {"passed": False, "file": str(path), "findings": [finding(
+            "CACHE-LOCATION-003", "declaration locations changed during validation", str(root))]}
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
