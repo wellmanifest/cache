@@ -1,0 +1,70 @@
+{
+  "schema": "wellmanifest.dockuri/manifest/v1",
+  "app": "wellmanifest-cache",
+  "repository": "https://github.com/wellmanifest/cache",
+  "authority": "catalog_only_no_execution_grant",
+  "grants_execution_authority": false,
+  "operations": [
+    {
+      "id": "cache_validate_document",
+      "name": "cache_validate_document",
+      "uri": "proc://wellmanifest-cache/validate/document/v1",
+      "desc": "Validate a wellmanifest.cache/v1 declaration document fail-closed without mutating disk.",
+      "effects": ["pure"],
+      "runtimeRef": "standard/cache_check.py:validate_document",
+      "tags": ["cache", "validate", "document"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["document"],
+        "properties": {
+          "document": {"type": "object"},
+          "source": {"type": "string"}
+        }
+      },
+      "outputSchema": {
+        "type": "array"
+      }
+    },
+    {
+      "id": "cache_validate_file",
+      "name": "cache_validate_file",
+      "uri": "proc://wellmanifest-cache/validate/file/v1",
+      "desc": "Validate a regular non-symlink .cache or .cache.json declaration file strictly.",
+      "effects": ["read"],
+      "runtimeRef": "standard/cache_check.py:validate_file",
+      "tags": ["cache", "validate", "file"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path"],
+        "properties": {
+          "path": {"type": "string"}
+        }
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "cache_validate_project",
+      "name": "cache_validate_project",
+      "uri": "proc://wellmanifest-cache/validate/project/v1",
+      "desc": "Validate the cache declaration resolved from a project root directory read-only.",
+      "effects": ["read"],
+      "runtimeRef": "standard/cache_check.py:validate_project",
+      "tags": ["cache", "validate", "project"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["root"],
+        "properties": {
+          "root": {"type": "string"}
+        }
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    }
+  ]
+}
