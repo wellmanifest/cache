@@ -68,6 +68,32 @@ class CacheDockuriManifestTests(unittest.TestCase):
             self.assertTrue(set(op["effects"]).issubset({"pure", "read"}))
             self.assertEqual(op["inputSchema"]["type"], "object")
             self.assertIs(op["inputSchema"]["additionalProperties"], False)
+            self._assert_closed_schema(op["outputSchema"], op["id"])
+
+    def _assert_closed_schema(self, schema: dict, ctx: str) -> None:
+        self.assertIsInstance(schema, dict, ctx)
+        if "anyOf" in schema:
+            self.assertTrue(schema["anyOf"], ctx)
+            for branch in schema["anyOf"]:
+                self._assert_closed_schema(branch, ctx)
+            return
+        stype = schema.get("type")
+        if stype == "object":
+            ap = schema.get("additionalProperties")
+            if ap is False:
+                props = schema.get("properties")
+                self.assertIsInstance(props, dict, ctx)
+                for key, sub in props.items():
+                    self._assert_closed_schema(sub, f"{ctx}.{key}")
+            else:
+                self.assertIsInstance(ap, dict, ctx)
+                self.assertIn("type", ap, ctx)
+        elif stype == "array":
+            items = schema.get("items")
+            self.assertIsInstance(items, dict, ctx)
+            self._assert_closed_schema(items, f"{ctx}[]")
+        else:
+            self.assertTrue("type" in schema or "const" in schema or "enum" in schema, ctx)
 
     def test_all_three_runtime_refs_resolve_match_signatures_and_invoke(self) -> None:
         if str(STD_DIR) not in sys.path:
@@ -100,12 +126,26 @@ class CacheDockuriManifestTests(unittest.TestCase):
             ],
         }
         self.assertEqual(resolved["cache_validate_document"](valid_doc), [])
+        bad_findings = resolved["cache_validate_document"]({})
+        self.assertTrue(bad_findings)
+        for item in bad_findings:
+            self.assertEqual(set(item.keys()), {"code", "severity", "message", "path"})
         with tempfile.TemporaryDirectory() as tmp_dir:
             tmp_root = Path(tmp_dir)
             decl = tmp_root / ".cache"
             decl.write_text(json.dumps(valid_doc, indent=2) + "\n", encoding="utf-8")
-            self.assertTrue(resolved["cache_validate_file"](decl)["passed"])
-            self.assertTrue(resolved["cache_validate_project"](tmp_root)["passed"])
+            file_res = resolved["cache_validate_file"](decl)
+            self.assertTrue(file_res["passed"])
+            self.assertTrue({"passed", "file", "findings"}.issubset(file_res.keys()))
+            self.assertTrue(
+                set(file_res.keys()).issubset({"passed", "file", "schema", "findings"})
+            )
+            proj_res = resolved["cache_validate_project"](tmp_root)
+            self.assertTrue(proj_res["passed"])
+            self.assertTrue({"passed", "file", "findings"}.issubset(proj_res.keys()))
+            self.assertTrue(
+                set(proj_res.keys()).issubset({"passed", "file", "schema", "findings"})
+            )
 
 
 if __name__ == "__main__":
